@@ -29,6 +29,7 @@
   <link href="./tailwind-built.css" rel="stylesheet">
 <link rel="stylesheet" href="./assets/css/all.min.css">
   <script src="./assets/chart.js"></script>
+  <script src="./db-integration.js"></script>
   <style>
     * { scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
     *::-webkit-scrollbar { width: 6px; height: 6px; }
@@ -1001,53 +1002,153 @@
     ];
 
     // ==================== INITIALIZATION ====================
-    window.onload = function() {
-      const stored = localStorage.getItem("express_shoppers_inventory");
-      inventory = stored ? JSON.parse(stored) : sampleInventory.map(i => ({...i}));
-      inventory.forEach(item => { 
-        if (!item.category) item.category = 'General'; 
-        if (!('expiryDate' in item)) item.expiryDate = null;
-        if (!('isPerishable' in item)) item.isPerishable = ['Food','Beverages','Personal Care'].includes(item.category);
-      });
+    window.onload = async function() {
+      try {
+        // Load inventory from database
+        if (DB.isAvailable()) {
+          const dbInventory = await DB.inventory.getAll();
+          if (dbInventory && dbInventory.length > 0) {
+            inventory = dbInventory;
+          } else {
+            // No database records, try localStorage as fallback
+            const stored = localStorage.getItem("express_shoppers_inventory");
+            inventory = stored ? JSON.parse(stored) : sampleInventory.map(i => ({...i}));
+            // Save to database
+            for (const item of inventory) {
+              await DB.inventory.add(item);
+            }
+          }
+        } else {
+          // Database not available, use localStorage
+          const stored = localStorage.getItem("express_shoppers_inventory");
+          inventory = stored ? JSON.parse(stored) : sampleInventory.map(i => ({...i}));
+        }
 
-      loadSettings();
-      saveInventoryToStorage();
-      renderCategoryPills();
-      renderPosProducts();
-      renderCart();
-      renderInventoryTable();
-      renderDashboard();
-      renderSalesHistory();
-      renderActivityLog();
-      renderUserManagement();
-      updateNavUser();
+        // Load sales history from database
+        if (DB.isAvailable()) {
+          const dbSales = await DB.sales.getHistory(1000);
+          if (dbSales && dbSales.length > 0) {
+            salesHistory = dbSales;
+          } else {
+            const stored = localStorage.getItem("express_shoppers_sales");
+            salesHistory = stored ? JSON.parse(stored) : [];
+            // Save to database
+            for (const sale of salesHistory) {
+              await DB.sales.add(sale);
+            }
+          }
+        } else {
+          const stored = localStorage.getItem("express_shoppers_sales");
+          salesHistory = stored ? JSON.parse(stored) : [];
+        }
 
-      // Check login
-      const savedUser = localStorage.getItem('express_shoppers_current_user');
-      if (savedUser) {
-        currentUser = JSON.parse(savedUser);
-        document.getElementById('login-overlay').classList.add('hidden');
+        // Load activity log from database
+        if (DB.isAvailable()) {
+          const dbActivity = await DB.activity.getLog(1000);
+          if (dbActivity && dbActivity.length > 0) {
+            activityLog = dbActivity;
+          } else {
+            const stored = localStorage.getItem("express_shoppers_activity");
+            activityLog = stored ? JSON.parse(stored) : [];
+            // Save to database
+            for (const activity of activityLog) {
+              await DB.activity.add(activity);
+            }
+          }
+        } else {
+          const stored = localStorage.getItem("express_shoppers_activity");
+          activityLog = stored ? JSON.parse(stored) : [];
+        }
+
+        // Normalize inventory items
+        inventory.forEach(item => { 
+          if (!item.category) item.category = 'General'; 
+          if (!('expiryDate' in item)) item.expiryDate = null;
+          if (!('isPerishable' in item)) item.isPerishable = ['Food','Beverages','Personal Care'].includes(item.category);
+        });
+
+        loadSettings();
+        renderCategoryPills();
+        renderPosProducts();
+        renderCart();
+        renderInventoryTable();
+        renderDashboard();
+        renderSalesHistory();
+        renderActivityLog();
+        renderUserManagement();
         updateNavUser();
-      } else {
-        renderLoginUsers();
-        document.getElementById('login-overlay').classList.remove('hidden');
+
+        // Check login
+        const savedUser = localStorage.getItem('express_shoppers_current_user');
+        if (savedUser) {
+          currentUser = JSON.parse(savedUser);
+          document.getElementById('login-overlay').classList.add('hidden');
+          updateNavUser();
+        } else {
+          renderLoginUsers();
+          document.getElementById('login-overlay').classList.remove('hidden');
+        }
+      } catch (error) {
+        console.error('Initialization error:', error);
+        // Fallback initialization
+        const stored = localStorage.getItem("express_shoppers_inventory");
+        inventory = stored ? JSON.parse(stored) : sampleInventory.map(i => ({...i}));
       }
     };
 
     function saveInventoryToStorage() {
+      // Save to localStorage for fallback
       localStorage.setItem("express_shoppers_inventory", JSON.stringify(inventory));
+      
+      // Save to database if available
+      if (DB.isAvailable()) {
+        inventory.forEach(item => {
+          DB.inventory.update(item.id, item).catch(err => {
+            // If update fails, try adding
+            DB.inventory.add(item).catch(e => console.error('Failed to save inventory:', e));
+          });
+        });
+      }
     }
 
     function saveSalesHistory() {
+      // Save to localStorage for fallback
       localStorage.setItem("express_shoppers_sales", JSON.stringify(salesHistory));
+      
+      // Save to database if available
+      if (DB.isAvailable()) {
+        salesHistory.forEach(sale => {
+          DB.sales.add(sale).catch(err => console.error('Failed to save sale:', err));
+        });
+      }
     }
 
     function saveActivityLog() {
+      // Save to localStorage for fallback
       localStorage.setItem("express_shoppers_activity", JSON.stringify(activityLog));
+      
+      // Save to database if available
+      if (DB.isAvailable()) {
+        activityLog.forEach(activity => {
+          DB.activity.add(activity).catch(err => console.error('Failed to save activity:', err));
+        });
+      }
     }
 
     function saveUsers() {
+      // Save to localStorage for fallback
       localStorage.setItem("express_shoppers_users", JSON.stringify(users));
+      
+      // Save to database if available
+      if (DB.isAvailable()) {
+        users.forEach(user => {
+          DB.users.update(user.id, user).catch(err => {
+            // If update fails, try adding
+            DB.users.add(user).catch(e => console.error('Failed to save user:', e));
+          });
+        });
+      }
+    }
     }
 
     function saveSettings() {
@@ -2593,6 +2694,13 @@ function triggerNativePrint() {
 
     function saveSettingsStorage() {
       localStorage.setItem('express_shoppers_settings', JSON.stringify(appSettings));
+      
+      // Save to database if available
+      if (DB.isAvailable()) {
+        DB.settings.set('express_shoppers_settings', appSettings).catch(err => {
+          console.error('Failed to save settings:', err);
+        });
+      }
     }
 
     // ==================== KEYBOARD SHORTCUTS ====================

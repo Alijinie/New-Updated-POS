@@ -9,36 +9,43 @@
   },
   "author": "Your Name",
   "license": "ISC",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Alijinie/New-Updated-POS.git"
+  },
   "devDependencies": {
     "electron": "^31.7.7",
     "electron-builder": "^24.13.3",
     "tailwindcss": "^4.3.2"
   },
   "build": {
-  "appId": "com.expressshoppers.pos",
-  "productName": "Express Shoppers POS & Inventory",
-  "directories": {
-    "output": "dist"
+    "appId": "com.expressshoppers.pos",
+    "productName": "Express Shoppers POS & Inventory",
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": "nsis",
+      "icon": "src/IMG-20260713-WA0021.jpg"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Express Shoppers POS"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "index.html",
+      "tailwind-built.css",
+      "assets/**/*",
+      "IMG-20260713-WA0021.jpg",
+      "src/**/*"
+    ]
   },
-  "win": {
-    "target": "nsis",
-    "icon": "src/IMG-20260713-WA0021.jpg"
-  },
-  "nsis": {
-    "oneClick": false,
-    "allowToChangeInstallationDirectory": true,
-    "createDesktopShortcut": true,
-    "createStartMenuShortcut": true,
-    "shortcutName": "Express Shoppers POS"
-  },
-  "files": [
-    "main.js",
-    "preload.js",
-    "index.html",
-    "tailwind-built.css",
-    "assets/**/*",
-    "IMG-20260713-WA0021.jpg",
-    "src/**/*"
-  ]
-}
+  "dependencies": {
+    "better-sqlite3": "^12.11.1"
+  }
 }
