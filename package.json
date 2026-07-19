@@ -38,11 +38,14 @@
     "files": [
       "main.js",
       "preload.js",
+      "database.js",
+      "db-integration.js",
       "index.html",
       "tailwind-built.css",
       "assets/**/*",
       "IMG-20260713-WA0021.jpg",
-      "src/**/*"
+      "src/**/*",
+      "node_modules/better-sqlite3/**/*"
     ]
   },
   "dependencies": {
